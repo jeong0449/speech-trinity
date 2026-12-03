@@ -1,2 +1,178 @@
-# speech-trinity
-A personal language-learning media generator that shortens non-speech intervals, aligns transcripts with audio, and creates portable MP4 files with context-aware subtitles. Trim. Align. Split.
+# Speech Trinity v1.0
+
+**Trim. Align. Split.**
+
+영화, 드라마, 강연 등의 오디오와 대본을 개인 맞춤형 어학 학습 자료로 변환하는 Python 명령행 도구 모음입니다. 시간 정보가 없는 영어 대본으로 시작할 수 있으며, 결과 MP4는 일반 동영상 플레이어에서 재생할 수 있습니다.
+
+## 구성
+
+| 프로그램 | 스크립트 | 역할 |
+|---|---|---|
+| Speech Trimmer | `dialogue_extract.py` | 비음성 구간 축소 |
+| Speech Aligner | `align_text.py` | 영어 대본과 오디오의 시간 정렬 |
+| Speech Splitter | `speech_splitter.py` | 학습 단위 분할 및 자막 MP4 생성 |
+
+세 도구는 독립적으로 실행할 수 있습니다. 모두 버전 1.0입니다.
+
+## 설치
+
+Python 3.10 이상을 권장합니다. FFmpeg를 설치하고 PATH에 등록합니다. MP4 생성에는 ASS 자막 필터(libass), libx264 및 AAC 인코더를 지원하는 FFmpeg 빌드가 필요합니다.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install torch torchaudio silero-vad numpy transformers rapidfuzz pypdf
+ffmpeg -version
+```
+
+위 명령은 Windows PowerShell 기준입니다. Linux/macOS에서는 `source .venv/bin/activate`로 활성화합니다. PyTorch 설치는 운영체제에 맞는 공식 설치 안내를 참고할 수 있습니다. Aligner는 최초 실행 시 Hugging Face의 `facebook/wav2vec2-base-960h` 모델을 내려받으므로 인터넷 연결이 필요할 수 있습니다.
+
+## 빠른 시작
+
+세 스크립트와 입력 파일이 있는 폴더에서 실행합니다.
+
+```powershell
+python dialogue_extract.py movie.mkv -o dialogue.wav
+python align_text.py dialogue.wav script.pdf -o labels.txt
+python speech_splitter.py dialogue.wav --labels labels.txt --format mp4 --portrait --bitrate 64k
+```
+
+결과는 기본적으로 `dialogue_split` 폴더에 저장됩니다. PDF 대신 UTF-8 TXT 대본도 사용할 수 있습니다. TXT는 한 줄에 한 대사를 권장합니다.
+
+## 1. Speech Trimmer
+
+Silero VAD로 음성 구간을 검출하고 긴 비음성 구간을 줄입니다. 기본적으로 원래 배경음 일부를 남겨 크로스페이드로 연결합니다. 첫 음성 이전과 마지막 음성 이후의 구간은 제거됩니다. 출력은 16 kHz, 모노, 16비트 PCM WAV입니다.
+
+```powershell
+python dialogue_extract.py movie.mkv -o dialogue.wav -t 0.6 --min-silence 300 --pad 100 --max-gap 400
+```
+
+위 예시는 대사 중심의 적극적인 축소 설정이며 기본값은 아닙니다.
+
+| 옵션 | 기본값 | 설명 |
+|---|---|---|
+| `-o`, `--output` | 입력명_dialogue.wav | 출력 WAV |
+| `-t`, `--threshold` | 0.5 | 음성 검출 임계값 |
+| `--min-speech` | 150 ms | 최소 음성 길이 |
+| `--min-silence` | 500 ms | 최소 비음성 길이 |
+| `--pad` | 200 ms | 음성 앞뒤 보호 구간 |
+| `--max-gap` | 800 ms | 유지할 최대 대사 간격 |
+| `--gap-mode` | ambient | 배경음 유지 또는 silence(디지털 무음) |
+| `--crossfade` | 20 ms | 배경음 연결 길이 |
+| `-f`, `--force` | 꺼짐 | 출력 덮어쓰기 |
+| `--refresh-cache` | 꺼짐 | VAD 재검출 |
+
+## 2. Speech Aligner
+
+Wav2Vec2 음성 인식 결과와 영어 대본을 단어 단위 편집 거리로 비교합니다. 국소 유사도 정렬과 CTC 복구를 수행하고, 남은 미정렬 문장은 가능한 경우 시간 보간으로 배치합니다. 보간된 문장은 `[EST]`로 표시합니다. 이는 실제 발화가 확인되었다는 뜻이 아닙니다.
+
+```powershell
+python align_text.py dialogue.wav script.txt -o labels.txt
+```
+
+| 옵션 | 기본값 | 설명 |
+|---|---|---|
+| `-o`, `--output` | 오디오명_labels.txt | TSV 시간 라벨 |
+| `--min-coverage` | 0.3 | 기본 단어 일치 비율 |
+| `--fuzzy` | 0.8 | 국소 철자 유사도 |
+| `--no-recovery` | 꺼짐 | 국소 복구 및 CTC 복구 비활성화 |
+| `--no-ctc` | 꺼짐 | CTC 복구 비활성화 |
+| `--ctc-confidence` | 0.45 | CTC 문자 확률 기준 |
+| `--max-local-seconds` | 20초 | CTC 복구 대상 최대 간격 |
+| `--no-interpolation` | 꺼짐 | 추정 정렬 비활성화 |
+| `--min-est-seconds` | 0.25초 | 추정 문장 최소 시간 |
+| `--threads` | 4 | CPU 스레드 수 |
+| `--cache` | 오디오명_ctc_words.json | 인식 캐시 경로 |
+| `--refresh-cache` | 꺼짐 | 음향 분석 재실행 |
+| `--extract-only` | 꺼짐 | 정리된 대본만 추출 |
+
+PDF는 텍스트 추출이 가능한 파일이어야 합니다. 스캔 PDF OCR은 지원하지 않습니다. 대본 추출만 할 때도 명령 형식상 오디오 인자가 필요합니다.
+
+```powershell
+python align_text.py dialogue.wav script.pdf --extract-only -o script_clean.txt
+```
+
+라벨은 시작 시각(초), 종료 시각(초), 대사를 탭으로 구분한 UTF-8 텍스트입니다. Audacity에서도 가져올 수 있지만, 주된 용도는 Splitter 입력과 정렬 검증·교정입니다. 인식 단어, 미정렬 문장, 복구 및 추정 정렬 보고서도 생성됩니다. Aligner는 기존 출력 파일을 덮어쓸 수 있으므로 주의합니다.
+
+## 3. Speech Splitter
+
+기본 15분을 목표로 음성이 없는 지점에서 분할합니다. 안전한 분할점이 없으면 분량이 길어질 수 있습니다. `--hard-cut`을 지정할 경우 음성 중간에서도 분할할 수 있습니다.
+
+```powershell
+python speech_splitter.py dialogue.wav --labels labels.txt --format mp4 --context 1
+```
+
+### MP4 학습 화면
+
+- 검은 배경에 현재 대사는 흰색, 앞뒤 대사는 회색으로 표시합니다.
+- 추정 정렬된 현재 대사는 연한 노란색으로 표시합니다.
+- 대사 사이의 간극에도 직전 자막 화면을 유지합니다. 첫 자막 이전은 검은 화면이며 마지막 자막은 분할 영상 끝까지 유지합니다.
+- `--context 0`: 현재 대사만, `--context 1`: 이전·현재·다음(기본), `--context 2`: 앞뒤 두 대사씩 총 다섯 대사.
+- 긴 대사는 줄바꿈과 글자 크기 축소로 표시합니다. 앞뒤 문맥은 해당 분할 파일 내부로 제한됩니다.
+- 자막은 영상에 직접 입혀지며, 원본 영상 화면은 포함하지 않습니다.
+
+| 옵션 | 기본값 | 설명 |
+|---|---|---|
+| `-m`, `--minutes` | 15분 | 목표 분량 |
+| `--search` | 60초 | 초기 분할점 탐색 반경 |
+| `--max-search` | 180초 | 확장 탐색 반경 |
+| `--min-silence` | 200 ms | 최소 비음성 간격 |
+| `--min-tail` | 5분 | 마지막 분량의 목표 최솟값(목표 분량보다 작아야 함) |
+| `-t`, `--threshold` | 0.5 | 자체 VAD 임계값 |
+| `--min-speech` | 100 ms | 자체 VAD 최소 음성 |
+| `--pad` | 50 ms | 자체 VAD 보호 구간 |
+| `--threads` | 1 | CPU 스레드 |
+| `--fade` | 20 ms | 분할 경계 페이드 |
+| `--bitrate` | 128k | MP3/AAC 오디오 비트레이트 |
+| `--format` | wav | wav, mp3, flac, mp4 |
+| `--portrait` | 꺼짐 | 세로 720×1280(기본 가로 1280×720) |
+| `--font-size` | 42 | 현재 자막 글자 크기(12–100) |
+| `--context` | 1 | 앞뒤 자막 개수(0–2) |
+| `--hide-est` | 꺼짐 | MP4에서 추정 자막 제외 |
+| `--labels` | 없음 | TSV 라벨(MP4 생성 시 필수) |
+| `-o`, `--output-dir` | 입력명_split | 출력 폴더 |
+| `--prefix` | 입력 파일 stem | 출력 파일명 접두어 |
+| `--vad-cache` | 자동 | 명시적 VAD 캐시 |
+| `--own-vad` | 꺼짐 | Trimmer 매핑 캐시 대신 자체 검출 |
+| `--refresh-cache` | 꺼짐 | VAD 재검출 |
+| `--hard-cut` | 꺼짐 | 강제 분할 허용 |
+| `--dry-run` | 꺼짐 | 분할 계획만 출력(캐시 생성 가능) |
+| `--verbose` | 꺼짐 | 상세 분할 및 라벨 정보 |
+| `-f`, `--force` | 꺼짐 | 출력 덮어쓰기 |
+
+오디오만 분할할 수도 있습니다.
+
+```powershell
+python speech_splitter.py dialogue.wav --format mp3 --bitrate 64k
+python speech_splitter.py dialogue.wav --labels labels.txt --dry-run
+```
+
+## 캐시와 출력 관리
+
+Trimmer는 원본 및 편집 WAV의 `.vad.json` 캐시를 저장합니다. Splitter는 편집된 오디오의 시간축으로 매핑된 VAD 캐시를 재사용할 수 있습니다. 캐시는 입력 파일 해시와 설정을 확인합니다. Aligner는 단어 인식 JSON 및 국소 CTC NPZ 캐시를 사용합니다. 자막 표시 설정만 변경할 때에는 Trimmer와 Aligner를 다시 실행할 필요가 없습니다. 기존 출력이 있으면 Splitter에서 `--force`를 지정하거나 다른 출력 폴더를 사용합니다.
+
+## 공통 도움말
+
+```powershell
+python dialogue_extract.py --help
+python align_text.py --help
+python speech_splitter.py --help
+python dialogue_extract.py --version
+python align_text.py --version
+python speech_splitter.py --version
+```
+
+`-h`와 `-v`도 지원합니다. 도움말은 영어로 통일되어 있으며 프로그램명, 버전, 인자, 기본값 및 실행 예시를 제공합니다.
+
+## 제한 사항 및 이용 시 주의
+
+- Aligner는 영어 모델을 사용하며, 대본과 실제 발화가 크게 다르면 정렬 오류가 발생할 수 있습니다. 배치된 라벨의 비율은 정렬 정확도와 같지 않습니다.
+- VAD가 음성을 놓치거나 배경음을 음성으로 판단할 수 있습니다.
+- MP4는 자막이 고정된 영상이므로 자막 검색이나 문장 단위 이동 기능은 별도로 제공하지 않습니다.
+- 원본 오디오 및 대본에 대한 이용 권한을 확인하십시오. 저작권이 있는 영화, 대본 및 변환 결과물을 허락 없이 배포하지 마십시오. 이 도구는 DRM 해제나 스트리밍 서비스 녹화 기능을 제공하지 않습니다.
+- 소스 코드의 배포 라이선스는 저장소 소유자가 별도로 결정해야 합니다. 사용 모델 및 라이브러리의 라이선스도 각각 적용됩니다.
+
+## v1.0
+
+세 프로그램의 버전 표기와 명령행 도움말을 통일한 배포본입니다. 기존 처리 알고리즘, 옵션 기본값, 캐시 스키마 및 자막 표시 동작은 유지합니다.
