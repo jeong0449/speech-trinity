@@ -1,5 +1,9 @@
 # Speech Trinity v1.0
 
+<p align="center">
+  <img src="Speech_Trinity.png" width="600" alt="Speech Trinity">
+</p>
+
 **Trim. Align. Split.**
 
 영화, 드라마, 강연 등의 오디오와 대본을 개인 맞춤형 어학 학습 자료로 변환하는 Python 명령행 도구 모음입니다. 시간 정보가 없는 영어 대본으로 시작할 수 있으며, 결과 MP4는 일반 동영상 플레이어에서 재생할 수 있습니다.
