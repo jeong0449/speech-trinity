@@ -1,0 +1,7 @@
+torch
+torchaudio
+silero-vad
+transformers
+numpy
+rapidfuzz
+pypdf
