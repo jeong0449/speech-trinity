@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/c20c9fb5-3727-4201-97fc-417bb859fc58
 
 | 프로그램 | 스크립트 | 역할 |
 |---|---|---|
-| Speech Trimmer | `dialogue_extract.py` | 비음성 구간 축소 |
+| Speech Trimmer | `dialogue_extract.py` | 비음성 구간 제거 |
 | Speech Aligner | `align_text.py` | 영어 대본과 오디오의 시간 정렬 |
 | Speech Splitter | `speech_splitter.py` | 학습 단위 분할 및 자막 MP4 생성 |
 
@@ -52,11 +52,11 @@ ffmpeg -version
 
 Speech Aligner에는 Scripts.com에서 제공하는 PDF 파일의 머리말, 페이지 번호 등을 제거하는 전처리 기능이 포함되어 있습니다. 일반적인 텍스트 기반 PDF 및 UTF-8 TXT 형식의 대본도 사용할 수 있습니다.
 
-저작권 문제를 고려하여 개발에 사용한 영화의 음성, 대본 PDF 및 생성된 학습 자료는 이 저장소에 포함하지 않습니다.
+저작권 문제를 고려하여 개발에 사용한 영화 동영상, 음성, 대본 PDF 및 생성된 학습 자료는 이 저장소에 포함하지 않습니다. 영화 동영상은 넷플릭스의 재생 화면을 OBS Studio에서 녹화하여 얻었습니다(.MKV). 이것은 각자 해결하시기 바랍니다. 
 
 ## 빠른 시작
 
-세 스크립트와 입력 파일이 있는 폴더에서 실행합니다.
+세 스크립트와 입력 파일이 있는 폴더에서 실행합니다. MKV나 MP4 어느 것이든 시작할 수 있습니다.
 
 ```powershell
 python dialogue_extract.py movie.mkv -o dialogue.wav
