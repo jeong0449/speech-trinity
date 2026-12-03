@@ -29,6 +29,17 @@ ffmpeg -version
 
 위 명령은 Windows PowerShell 기준입니다. Linux/macOS에서는 `source .venv/bin/activate`로 활성화합니다. PyTorch 설치는 운영체제에 맞는 공식 설치 안내를 참고할 수 있습니다. Aligner는 최초 실행 시 Hugging Face의 `facebook/wav2vec2-base-960h` 모델을 내려받으므로 인터넷 연결이 필요할 수 있습니다.
 
+## 영어 대본의 확보
+
+영화 대본은 [Scripts.com](https://www.scripts.com/)과 같은 웹사이트에서 구할 수 있습니다. 이 프로젝트의 개발 및 시험에는 다음 영화의 영어 대본 PDF 파일을 사용하였습니다.
+
+- 영화: The Jane Austen Book Club (2007)
+- 출처: [Scripts.com – The Jane Austen Book Club](https://www.scripts.com/script/the_jane_austen_book_club_11170)
+
+Speech Aligner에는 Scripts.com에서 제공하는 PDF 파일의 머리말, 페이지 번호 등을 제거하는 전처리 기능이 포함되어 있습니다. 일반적인 텍스트 기반 PDF 및 UTF-8 TXT 형식의 대본도 사용할 수 있습니다.
+
+저작권 문제를 고려하여 개발에 사용한 영화의 음성, 대본 PDF 및 생성된 학습 자료는 이 저장소에 포함하지 않습니다.
+
 ## 빠른 시작
 
 세 스크립트와 입력 파일이 있는 폴더에서 실행합니다.
