@@ -22,7 +22,7 @@ Python 3.10 이상을 권장합니다. FFmpeg를 설치하고 PATH에 등록합�
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install torch torchaudio silero-vad numpy transformers rapidfuzz pypdf
+python -m pip install torch torchaudio silero-vad numpy transformers rapidfuzz pypdf # or python -m pip install -r requirements.txt
 ffmpeg -version
 ```
 
