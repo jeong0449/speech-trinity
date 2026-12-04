@@ -3,7 +3,7 @@
 import argparse, hashlib, json, math, subprocess, tempfile, time, wave
 from pathlib import Path
 from importlib.metadata import version
-VERSION = '1.0'
+VERSION = '1.1'
 
 
 def file_hash(path):
@@ -73,7 +73,11 @@ def options():
     p.add_argument('--prefix',help='Output filename prefix (default: input stem)')
     p.add_argument('--vad-cache',type=Path,help='Explicit shared VAD cache')
     p.add_argument('--own-vad',action='store_true',help='Ignore mapped Trimmer cache and use splitter VAD settings')
+    p.add_argument('--no-trim-intro',action='store_true',help='Keep audio before first aligned label')
+    p.add_argument('--no-trim-outro',action='store_true',help='Keep audio after last aligned label')
+    p.add_argument('--edge-pad',type=float,default=1.0,help='Seconds to retain before and after aligned dialogue')
     a=p.parse_args()
+    if not math.isfinite(a.edge_pad) or a.edge_pad<0: p.error('--edge-pad must be finite and nonnegative')
     if not all(math.isfinite(x) for x in [a.minutes,a.search,a.max_search,a.min_tail,a.threshold]) or not (a.minutes>0 and 0<=a.search<=a.max_search and a.min_tail>=0 and 0<a.threshold<1 and min(a.min_speech,a.min_silence,a.threads)>0 and min(a.pad,a.fade)>=0): p.error('Invalid numeric settings')
     if a.min_tail>=a.minutes: p.error('--min-tail must be smaller than --minutes')
     if a.format=='mp4' and not a.labels: p.error('MP4 requires --labels')
@@ -137,12 +141,27 @@ def read_labels(path):
             rows.append((s,e,t))
     return rows
 
-def plan(duration,speech,labels,a):
-    gaps=[]; end=0
+def trim_bounds(duration,labels,a):
+    if not a.labels or (a.no_trim_intro and a.no_trim_outro):
+        return 0.,duration,[]
+    aligned=[(s,e) for s,e,t in labels if not t.lstrip().startswith('[EST]') and t.strip()]
+    if not aligned or any(not 0<=s<e<=duration+0.001 for s,e in aligned):
+        return 0.,duration,['Warning: no usable aligned label range; edge trimming skipped.']
+    lo=0. if a.no_trim_intro else max(0.,min(s for s,e in aligned)-a.edge_pad)
+    hi=duration if a.no_trim_outro else min(duration,max(e for s,e in aligned)+a.edge_pad)
+    if not 0<=lo<hi<=duration:
+        return 0.,duration,['Warning: invalid trim range; edge trimming skipped.']
+    return lo,hi,[]
+
+
+def plan(duration,speech,labels,a,start=0.,stop=None):
+    duration=duration if stop is None else stop
+    speech=[(max(start,s),min(duration,e)) for s,e in speech if s<duration and e>start]
+    gaps=[]; end=start
     for s,e in sorted(speech)+[(duration,duration)]:
         if s-end>=a.min_silence/1000: gaps.append((end,s))
         end=max(end,e)
-    cuts=[0.]; details=[]; length=a.minutes*60; tail=a.min_tail*60
+    cuts=[start]; details=[]; length=a.minutes*60; tail=a.min_tail*60
     while duration-cuts[-1]>length:
         target=cuts[-1]+length
         if duration-target<tail: break
@@ -168,7 +187,7 @@ def plan(duration,speech,labels,a):
         cuts.append(c)
     return cuts+[duration],details
 
-def label_parts(labels,cuts):
+def label_parts(labels,cuts,original_duration=None):
     parts=[[] for _ in cuts[1:]]; warnings=[]
     for s,e,t in labels:
         hits=0
@@ -177,7 +196,10 @@ def label_parts(labels,cuts):
                 if not(lo<=s<hi or (i==len(parts)-1 and s==hi)): continue
             elif max(s,lo)>=min(e,hi): continue
             parts[i].append((max(s,lo)-lo,min(e,hi)-lo,t)); hits+=1
-        if hits!=1: warnings.append(f'Label {"duplicated" if hits>1 else "outside audio"}: {s:.3f}-{e:.3f} {t}')
+        trimmed=(cuts[0]>0 and s<cuts[0]) or (original_duration is not None and cuts[-1]<original_duration and e>cuts[-1])
+        if trimmed:
+            warnings.append(f'Edge trim: label {"removed" if hits==0 else "clipped"}: {s:.3f}-{e:.3f} {t}')
+        elif hits!=1: warnings.append(f'Label {"duplicated" if hits>1 else "outside audio"}: {s:.3f}-{e:.3f} {t}')
     return parts,warnings
 
 def stamp(t):
@@ -254,8 +276,18 @@ def main():
     print(f'speech_splitter.py v{VERSION}\nInput: {a.input}')
     labels=read_labels(a.labels); duration,speech=detect(a)
     print(f'Duration: {duration/60:.2f} min | Speech segments: {len(speech)}')
-    cuts,details=plan(duration,speech,labels,a); parts,warnings=label_parts(labels,cuts)
+    lo,hi,trim_warnings=trim_bounds(duration,labels,a)
+    trim_report=[f'Intro removed: {stamp(lo)}',f'Outro removed: {stamp(duration-hi)}',
+                 f'Edge padding: {a.edge_pad:g} sec',f'Total removed: {lo+duration-hi:.2f} sec',
+                 f'Effective duration: {(hi-lo)/60:.2f} min']
+    if a.labels:
+        print('Automatic edge trimming:')
+        for line in trim_report+trim_warnings: print('  '+line)
+    cuts,details=plan(duration,speech,labels,a,lo,hi); parts,warnings=label_parts(labels,cuts,duration)
+    edge_warnings=[w for w in warnings if w.startswith('Edge trim:')]
+    if edge_warnings: print(f'Warning: {len(edge_warnings)} labels removed or clipped by edge trimming; use --verbose for details.')
     report=[f'Version: {VERSION}',f'Options: {vars(a)}',f'Duration: {duration:.6f}s',f'Speech segments: {len(speech)}']
+    report+=trim_report+trim_warnings
     for i,(lo,hi) in enumerate(zip(cuts,cuts[1:]),1):
         line=f'Part {i:02d}: {stamp(lo)} - {stamp(hi)} ({(hi-lo)/60:.2f} min)'; print(line); report.append(line)
     for c,g,k in details:
