@@ -68,7 +68,7 @@ python speech_splitter.py dialogue.wav --labels labels.txt --format mp4 --portra
 
 ## 1. Speech Trimmer
 
-Silero VAD로 음성 구간을 검출하고 긴 비음성 구간을 줄입니다. 기본적으로 원래 배경음 일부를 남겨 크로스페이드로 연결합니다. 첫 음성 이전과 마지막 음성 이후의 구간은 제거됩니다. 출력은 16 kHz, 모노, 16비트 PCM WAV입니다.
+[Silero VAD](https://github.com/snakers4/silero-vad)로 음성 구간을 검출하고 긴 비음성 구간을 줄입니다. 기본적으로 원래 배경음 일부를 남겨 크로스페이드로 연결합니다. 첫 음성 이전과 마지막 음성 이후의 구간은 제거됩니다. 출력은 16 kHz, 모노, 16비트 PCM WAV입니다.
 
 ```powershell
 python dialogue_extract.py movie.mkv -o dialogue.wav -t 0.6 --min-silence 300 --pad 100 --max-gap 400
@@ -91,7 +91,7 @@ python dialogue_extract.py movie.mkv -o dialogue.wav -t 0.6 --min-silence 300 --
 
 ## 2. Speech Aligner
 
-Wav2Vec2 음성 인식 결과와 영어 대본을 단어 단위 편집 거리로 비교합니다. 국소 유사도 정렬과 CTC 복구를 수행하고, 남은 미정렬 문장은 가능한 경우 시간 보간으로 배치합니다. 보간된 문장은 `[EST]`로 표시합니다. 이는 실제 발화가 확인되었다는 뜻이 아닙니다.
+[Wav2Vec2](https://huggingface.co/docs/transformers/model_doc/wav2vec2) 음성 인식 결과와 영어 대본을 단어 단위 편집 거리로 비교합니다. 국소 유사도 정렬과 CTC 복구를 수행하고, 남은 미정렬 문장은 가능한 경우 시간 보간으로 배치합니다. 보간된 문장은 `[EST]`로 표시합니다. 이는 실제 발화가 확인되었다는 뜻이 아닙니다.
 
 ```powershell
 python align_text.py dialogue.wav script.txt -o labels.txt
