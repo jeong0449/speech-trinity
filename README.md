@@ -121,7 +121,7 @@ python dialogue_extract.py movie.mkv -o strong.wav --compress strong
   <img src="compression_comparison.png" width="600" alt="Speech Trinity">
 </p>
 
-*위에서부터 미처리(off), light, normal, strong을 적용한 동일 음원의 파형 비교.*
+*위에서부터 미처리, light, standard, strong을 적용한 동일 음원의 파형 비교.*
 
 컴프레션은 음성 검출 및 비음성 구간 축소가 완료된 후에 적용됩니다. 따라서 컴프레션 설정은 VAD 검출 결과에 영향을 미치지 않으며, 기존 VAD 캐시를 재사용할 수 있습니다. 또한 출력 음원의 샘플 수와 시간축을 유지하므로 Speech Aligner 및 Speech Splitter와의 호환성이 보장됩니다.
 
