@@ -109,7 +109,7 @@ FFmpeg의 `acompressor`와 `alimiter` 필터를 이용하며, 세 가지 프리�
 - `strong`: 이동 중이나 주변 소음이 있는 환경에서의 청취에 적합합니다.
 
 ```powershell
-python dialogue_extract.py movie.mkv -o normal.wav
+python dialogue_extract.py movie.mkv -o uncompressed.wav
 python dialogue_extract.py movie.mkv -o light.wav --compress light
 python dialogue_extract.py movie.mkv -o standard.wav --compress
 python dialogue_extract.py movie.mkv -o strong.wav --compress strong
