@@ -89,6 +89,44 @@ python dialogue_extract.py movie.mkv -o dialogue.wav -t 0.6 --min-silence 300 --
 | `-f`, `--force` | 꺼짐 | 출력 덮어쓰기 |
 | `--refresh-cache` | 꺼짐 | VAD 재검출 |
 
+### 다이내믹 레인지 압축 (v1.1)
+
+영화나 드라마의 음원은 구간별 음량 편차가 큰 경우가 많습니다. 작은 대사를 듣기 위해 재생 음량을 높이면 큰 소리가 지나치게 크게 들릴 수 있습니다. v1.1에서는 이러한 음량 편차를 줄이기 위한 선택적 다이내믹 레인지 압축(dynamic range compression) 기능을 도입하였습니다.
+
+FFmpeg의 `acompressor`와 `alimiter` 필터를 이용하며, 세 가지 프리셋을 제공합니다.
+
+| 파라미터 | light | normal | strong |
+|---|---:|---:|---:|
+| Threshold | -15 dB | -20 dB | -25 dB |
+| Ratio | 2:1 | 3:1 | 5:1 |
+| Attack | 10 ms | 10 ms | 5 ms |
+| Release | 150 ms | 150 ms | 200 ms |
+| Make-up gain | +3 dB | +6 dB | +9 dB |
+| Limiter | -1 dB | -1 dB | -1 dB |
+
+- `light`: 원본의 자연스러운 음량 변화를 최대한 유지합니다.
+- `normal`: 일반적인 어학 학습에 적합한 수준으로 음량 편차를 줄입니다.
+- `strong`: 이동 중이나 주변 소음이 있는 환경에서의 청취에 적합합니다.
+
+```powershell
+python dialogue_extract.py movie.mkv -o normal.wav
+python dialogue_extract.py movie.mkv -o light.wav --compress light
+python dialogue_extract.py movie.mkv -o standard.wav --compress
+python dialogue_extract.py movie.mkv -o strong.wav --compress strong
+```
+
+`--compress`만 지정하면 `normal` 프리셋이 적용됩니다. 이 옵션을 생략하면 기존 버전과 동일하게 음량 보정 없이 처리합니다.
+
+<p align="center">
+  <img src="compression_comparison.png" width="600" alt="Speech Trinity">
+</p>
+
+*위에서부터 미처리(off), light, normal, strong을 적용한 동일 음원의 파형 비교.*
+
+컴프레션은 음성 검출 및 비음성 구간 축소가 완료된 후에 적용됩니다. 따라서 컴프레션 설정은 VAD 검출 결과에 영향을 미치지 않으며, 기존 VAD 캐시를 재사용할 수 있습니다. 또한 출력 음원의 샘플 수와 시간축을 유지하므로 Speech Aligner 및 Speech Splitter와의 호환성이 보장됩니다.
+
+별도의 Python 패키지를 추가로 설치할 필요는 없습니다.
+
 ## 2. Speech Aligner
 
 [Wav2Vec2](https://huggingface.co/docs/transformers/model_doc/wav2vec2) 음성 인식 결과와 영어 대본을 단어 단위 편집 거리로 비교합니다. 국소 유사도 정렬과 CTC 복구를 수행하고, 남은 미정렬 문장은 가능한 경우 시간 보간으로 배치합니다. 보간된 문장은 `[EST]`로 표시합니다. 이는 실제 발화가 확인되었다는 뜻이 아닙니다.
