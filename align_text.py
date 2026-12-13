@@ -8,12 +8,98 @@ import time
 import wave
 from pathlib import Path
 
-VERSION = '1.0'
+VERSION = '1.1'
 MODEL = 'facebook/wav2vec2-base-960h'
 CACHE_VERSION = 1
 
 
+
+def read_scraps_html(path):
+    """Extract spoken transcript paragraphs from a saved Scraps HTML page."""
+    from html.parser import HTMLParser
+
+    class ScrapsParser(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.depth = 0
+            self.found = False
+            self.tag = None
+            self.parts = []
+            self.rows = []
+            self.skip = 0
+
+        def handle_starttag(self, tag, attrs):
+            if not self.depth:
+                if tag == 'div' and 'single-content' in dict(attrs).get('class', '').split():
+                    self.depth = 1
+                    self.found = True
+                return
+            if tag == 'div':
+                self.depth += 1
+            if tag in ('script', 'style'):
+                self.skip += 1
+            if self.skip:
+                return
+            if tag in ('p', 'h2', 'h3', 'h4'):
+                self.finish()
+                self.tag = tag
+            elif tag == 'br' and self.tag:
+                self.parts.append('\n')
+
+        def handle_endtag(self, tag):
+            if not self.depth:
+                return
+            if tag in ('script', 'style') and self.skip:
+                self.skip -= 1
+            if tag == self.tag:
+                self.finish()
+            if tag == 'div':
+                self.depth -= 1
+                if not self.depth:
+                    self.finish()
+
+        def handle_data(self, data):
+            if self.depth and self.tag and not self.skip:
+                self.parts.append(data)
+
+        def finish(self):
+            if self.tag:
+                self.rows.append((self.tag, ''.join(self.parts).strip()))
+            self.tag = None
+            self.parts = []
+
+    parser = ScrapsParser()
+    parser.feed(path.read_text(encoding='utf-8-sig'))
+    parser.close()
+    if not parser.found:
+        raise ValueError('Scraps HTML: single-content not found')
+    rows = parser.rows
+    start = next((i for i, (_, text) in enumerate(rows) if re.fullmatch(r'\*\s*\*\s*\*', text)), None)
+    if start is None:
+        raise ValueError('Scraps HTML: transcript separator not found')
+    lines = []
+    for tag, text in rows[start+1:]:
+        if tag != 'p' or re.fullmatch(r'(?:.*\|\s*)?Transcript', text, re.I):
+            continue
+        if text.startswith('Note for Students & Writers:'):
+            continue
+        for line in text.splitlines():
+            line = re.sub(r'\[[^\[\]]*\]', '', line)
+            # Uppercase parenthetical cues; retain ordinary parenthetical speech.
+            line = re.sub(r'\(([^()]*)\)', lambda m: '' if m[1].isupper() else m[0], line)
+            line = re.sub(r'^\s*[A-Z][A-Z0-9 .’\'&/\-]{0,45}:\s*', '', line)
+            line = ' '.join(line.split())
+            # Preserve sung words, but not musical notation.
+            line = line.replace('♪', '').strip()
+            if re.search(r'[A-Za-z]', line):
+                lines.append(line)
+    if not lines:
+        raise ValueError('Scraps HTML: no transcript lines found')
+    return lines
+
 def read_lines(path):
+    if path.suffix.lower() in ('.html', '.htm'):
+        return read_scraps_html(path)
     if path.suffix.lower() != '.pdf':
         return [x.strip() for x in path.read_text(encoding='utf-8-sig').splitlines() if x.strip()]
     from pypdf import PdfReader
@@ -336,7 +422,7 @@ def main():
         epilog='Examples:\n  python align_text.py dialogue.wav script.pdf\n  python align_text.py dialogue.wav script.txt -o labels.txt')
     p.add_argument('-v', '--version', action='version', version='%(prog)s v'+VERSION, help='Show program version and exit')
     p.add_argument('audio',type=Path,help='Audio or video file (FFmpeg for non-PCM input)')
-    p.add_argument('script',type=Path,help='PDF or UTF-8 TXT transcript')
+    p.add_argument('script',type=Path,help='PDF, UTF-8 TXT or Scraps from the Loft HTML transcript')
     p.add_argument('-o','--output',type=Path,help='Output TSV label file (default: AUDIO_labels.txt)')
     p.add_argument('--min-coverage',type=float,default=.3,help='Baseline exact word match fraction per line')
     p.add_argument('--fuzzy',type=float,default=.80,help='Minimum local spelling similarity')
