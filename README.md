@@ -1,4 +1,4 @@
-# Speech Trinity v1.0
+# Speech Trinity v1.1
 
 <p align="center">
   <img src="Speech_Trinity.png" width="600" alt="Speech Trinity">
@@ -22,11 +22,11 @@ https://github.com/user-attachments/assets/c20c9fb5-3727-4201-97fc-417bb859fc58
 
 | 프로그램 | 스크립트 | 역할 |
 |---|---|---|
-| Speech Trimmer | `dialogue_extract.py` | 비음성 구간 제거 |
-| Speech Aligner | `align_text.py` | 영어 대본과 오디오의 시간 정렬 |
+| Speech Trimmer | `dialogue_extract.py` | 비음성 구간 축소 및 선택적 음량 압축 |
+| Speech Aligner | `align_text.py` | 영어 대사 텍스트와 오디오의 시간 정렬 |
 | Speech Splitter | `speech_splitter.py` | 학습 단위 분할 및 자막 MP4 생성 |
 
-세 도구는 독립적으로 실행할 수 있습니다. 모두 버전 1.0입니다.
+세 도구는 독립적으로 실행할 수 있습니다. 모두 버전 1.1입니다.
 
 ## 설치
 
@@ -43,20 +43,39 @@ ffmpeg -version
 
 위 명령은 Windows PowerShell 기준입니다. Linux/macOS에서는 `source .venv/bin/activate`로 활성화합니다. PyTorch 설치는 운영체제에 맞는 공식 설치 안내를 참고할 수 있습니다. Aligner는 최초 실행 시 Hugging Face의 `facebook/wav2vec2-base-960h` 모델을 내려받으므로 인터넷 연결이 필요할 수 있습니다.
 
-## 영어 대본의 확보
+## 영어 대사 자료의 확보
 
-영화 대본은 [Scripts.com](https://www.scripts.com/)과 같은 웹사이트에서 구할 수 있습니다. 이 프로젝트의 개발 및 시험에는 다음 영화의 영어 대본 PDF 파일을 사용하였습니다.
+영화의 대사 자료를 구할 때 다음 용어를 구분할 필요가 있습니다.
 
-- 영화: The Jane Austen Book Club (2007)
-- 출처: [Scripts.com – The Jane Austen Book Club](https://www.scripts.com/script/the_jane_austen_book_club_11170)
+| 용어 | 의미 |
+|---|---|
+| 대사(dialogue) | 등장인물이 실제로 말하는 내용 |
+| 각본(screenplay) 또는 대본(script) | 영화 제작을 위한 문서로, 대사뿐 아니라 지문과 장면 설명 등을 포함할 수 있음 |
+| 대사 전사문(transcript) | 실제 발화를 문자로 옮긴 자료로, 화자 이름이나 효과음 설명을 포함할 수 있음 |
+| 자막(subtitle) | 영상에 맞추어 표시하는 텍스트로, SRT 등의 파일에는 표시 시각도 포함됨 |
 
-Speech Aligner에는 Scripts.com에서 제공하는 PDF 파일의 머리말, 페이지 번호 등을 제거하는 전처리 기능이 포함되어 있습니다. 일반적인 텍스트 기반 PDF 및 UTF-8 TXT 형식의 대본도 사용할 수 있습니다.
+각본의 대사는 완성된 영화의 실제 발화와 다를 수 있으며, 전사문이나 자막도 누락 또는 축약이 있을 수 있습니다. Speech Trinity는 시간 정보가 없는 대사 텍스트를 실제 음성과 정렬하는 방식이므로, 실제 발화에 가까운 전사문이 특히 유용합니다.
 
-저작권 문제를 고려하여 개발에 사용한 영화 동영상, 음성, 대본 PDF 및 생성된 학습 자료는 이 저장소에 포함하지 않습니다. 영화 동영상은 넷플릭스의 재생 화면을 OBS Studio에서 녹화하여 얻었습니다(.MKV). 이것은 각자 해결하시기 바랍니다. 
+개발 및 시험에 사용한 자료의 출처는 다음과 같습니다.
 
-## 빠른 시작
+- [Scripts.com – The Jane Austen Book Club (2007)](https://www.scripts.com/script/the_jane_austen_book_club_11170): PDF 대사 자료.
+- [Scraps from the Loft – Spider-Man: Brand New Day (2026)](https://scrapsfromtheloft.com/movies/spider-man-brand-new-day-transcript/): HTML 대사 전사문.
 
-세 스크립트와 입력 파일이 있는 폴더에서 실행합니다. MKV나 MP4 어느 것이든 시작할 수 있습니다.
+Speech Aligner는 Scripts.com의 PDF 파일에서 머리말과 페이지 번호 등을 제거할 수 있으며, 일반 텍스트 기반 PDF와 UTF-8 TXT도 지원합니다. v1.1부터는 Scraps from the Loft의 전사문 웹페이지를 저장한 HTML 파일도 직접 사용할 수 있습니다.
+
+### Scraps from the Loft의 HTML 전사문 이용 방법
+
+1. [Scraps from the Loft](https://scrapsfromtheloft.com/)에서 원하는 영화의 전사문 페이지를 엽니다.
+2. 웹브라우저에서 `Ctrl + S`를 누르고 저장 형식을 **웹페이지, HTML만**으로 선택합니다.
+3. 저장한 `.html` 또는 `.htm` 파일을 Speech Aligner의 입력으로 지정합니다.
+
+별도의 PDF 변환이나 수작업 편집은 필요하지 않습니다. HTML 전처리는 영화 소개와 화자 이름, 효과음 설명 등을 제거하도록 설계되었습니다. 모든 웹사이트의 HTML을 지원하는 범용 파서는 아니며, SRT 파일의 직접 입력은 현재 지원하지 않습니다.
+
+저작권 문제를 고려하여 개발에 사용한 영화 동영상, 음성, PDF 및 HTML 대사 자료와 생성된 학습 자료는 이 저장소에 포함하지 않습니다. 개발에 사용한 영화 동영상은 OBS Studio로 녹화한 MKV 파일입니다. 원본 자료는 각자 적법하게 확보하시기 바랍니다.
+
+## 빠른 시작 (For the impatient)
+
+세 스크립트와 입력 파일이 있는 폴더에서 실행합니다. MKV나 MP4 어느 것이든 시작할 수 있습니다. 아래 예시는 Trimmer와 Aligner의 기본 처리 설정을 사용하며, 음량 압축은 적용하지 않습니다. Splitter에서는 학습용 세로 MP4와 64 kbps 오디오를 명시적으로 선택합니다.
 
 ```powershell
 python dialogue_extract.py movie.mkv -o dialogue.wav
@@ -64,7 +83,7 @@ python align_text.py dialogue.wav script.pdf -o labels.txt
 python speech_splitter.py dialogue.wav --labels labels.txt --format mp4 --portrait --bitrate 64k
 ```
 
-결과는 기본적으로 `dialogue_split` 폴더에 저장됩니다. PDF 대신 UTF-8 TXT 대본도 사용할 수 있습니다. TXT는 한 줄에 한 대사를 권장합니다.
+결과는 기본적으로 `dialogue_split` 폴더에 저장됩니다. PDF 대신 UTF-8 TXT 또는 Scraps from the Loft에서 저장한 HTML 전사문도 사용할 수 있습니다. TXT는 한 줄에 한 대사를 권장합니다.
 
 ## 1. Speech Trimmer
 
@@ -88,6 +107,7 @@ python dialogue_extract.py movie.mkv -o dialogue.wav -t 0.6 --min-silence 300 --
 | `--crossfade` | 20 ms | 배경음 연결 길이 |
 | `-f`, `--force` | 꺼짐 | 출력 덮어쓰기 |
 | `--refresh-cache` | 꺼짐 | VAD 재검출 |
+| `--compress [light/normal/strong]` | 꺼짐 | 선택적 다이내믹 레인지 압축 |
 
 ### 다이내믹 레인지 압축 (v1.1)
 
@@ -111,17 +131,17 @@ FFmpeg의 `acompressor`와 `alimiter` 필터를 이용하며, 세 가지 프리�
 ```powershell
 python dialogue_extract.py movie.mkv -o uncompressed.wav
 python dialogue_extract.py movie.mkv -o light.wav --compress light
-python dialogue_extract.py movie.mkv -o standard.wav --compress
+python dialogue_extract.py movie.mkv -o normal.wav --compress
 python dialogue_extract.py movie.mkv -o strong.wav --compress strong
 ```
 
 `--compress`만 지정하면 `normal` 프리셋이 적용됩니다. 이 옵션을 생략하면 기존 버전과 동일하게 음량 보정 없이 처리합니다.
 
 <p align="center">
-  <img src="compression_comparison.png" width="600" alt="Speech Trinity">
+  <img src="compression_comparison.png" width="600" alt="Dynamic range compression comparison">
 </p>
 
-*위에서부터 미처리, light, standard, strong을 적용한 동일 음원의 파형 비교.*
+*위에서부터 미처리, light, normal, strong을 적용한 동일 음원의 파형 비교.*
 
 컴프레션은 음성 검출 및 비음성 구간 축소가 완료된 후에 적용됩니다. 따라서 컴프레션 설정은 VAD 검출 결과에 영향을 미치지 않으며, 기존 VAD 캐시를 재사용할 수 있습니다. 또한 출력 음원의 샘플 수와 시간축을 유지하므로 Speech Aligner 및 Speech Splitter와의 호환성이 보장됩니다.
 
@@ -151,10 +171,19 @@ python align_text.py dialogue.wav script.txt -o labels.txt
 | `--refresh-cache` | 꺼짐 | 음향 분석 재실행 |
 | `--extract-only` | 꺼짐 | 정리된 대본만 추출 |
 
-PDF는 텍스트 추출이 가능한 파일이어야 합니다. 스캔 PDF OCR은 지원하지 않습니다. 대본 추출만 할 때도 명령 형식상 오디오 인자가 필요합니다.
+### HTML 전사문 전처리 (v1.1)
+
+Scraps from the Loft에서 저장한 HTML 및 HTM 파일의 본문을 추출하고 화자 이름과 비음성 설명을 제거하여 기존 정렬 엔진에 전달합니다. 이탤릭체로 표시된 대사와 노래 가사는 보존하도록 설계되었습니다. Python 표준 라이브러리의 `html.parser`를 이용하므로 추가 패키지는 필요하지 않습니다. 기존 PDF 및 TXT 처리, 정렬 알고리즘과 캐시 형식은 유지합니다.
+
+```powershell
+python align_text.py dialogue.wav transcript.html -o labels.txt
+```
+
+PDF는 텍스트 추출이 가능한 파일이어야 합니다. 스캔 PDF OCR은 지원하지 않습니다. 대사 텍스트 추출만 할 때도 명령 형식상 오디오 인자가 필요하지만, 실제 오디오 파일은 없어도 됩니다.
 
 ```powershell
 python align_text.py dialogue.wav script.pdf --extract-only -o script_clean.txt
+python align_text.py dialogue.wav transcript.html --extract-only -o transcript_clean.txt
 ```
 
 라벨은 시작 시각(초), 종료 시각(초), 대사를 탭으로 구분한 UTF-8 텍스트입니다. Audacity에서도 가져올 수 있지만, 주된 용도는 Splitter 입력과 정렬 검증·교정입니다. 인식 단어, 미정렬 문장, 복구 및 추정 정렬 보고서도 생성됩니다. Aligner는 기존 출력 파일을 덮어쓸 수 있으므로 주의합니다.
@@ -253,7 +282,15 @@ python speech_splitter.py --version
 - 원본 오디오 및 대본에 대한 이용 권한을 확인하십시오. 저작권이 있는 영화, 대본 및 변환 결과물을 허락 없이 배포하지 마십시오. 이 도구는 DRM 해제나 스트리밍 서비스 녹화 기능을 제공하지 않습니다.
 - 소스 코드의 배포 라이선스는 저장소 소유자가 별도로 결정해야 합니다. 사용 모델 및 라이브러리의 라이선스도 각각 적용됩니다.
 
-## v1.0
+## 버전 변경 내역
+
+### v1.1
+
+- Speech Trimmer: 선택적 다이내믹 레인지 압축(light, normal, strong).
+- Speech Aligner: Scraps from the Loft의 HTML/HTM 전사문 직접 입력 및 전처리.
+- Speech Splitter: 정렬 라벨을 이용한 오프닝과 엔딩 자동 제거.
+
+### v1.0
 
 세 프로그램의 버전 표기와 명령행 도움말을 통일한 배포본입니다. 기존 처리 알고리즘, 옵션 기본값, 캐시 스키마 및 자막 표시 동작은 유지합니다.
 
@@ -273,3 +310,43 @@ Speech Trinity는 개인적인 영어 학습의 필요에서 출발하여 생성
 Speech Trinity는 시간 정보가 없는 영어 대본으로부터 시작할 수 있다는 점, 음성 검출을 기반으로 비음성 구간을 축소한다는 점, 그리고 앞뒤 대사를 함께 표시하는 MP4 파일을 생성하여 전용 플레이어 없이 학습할 수 있다는 점에 중점을 두었습니다.
 
 이 프로젝트의 목적은 기존 소프트웨어보다 우수하거나 독창적인 기술을 개발하는 데 있지 않습니다. 개인의 필요에 꼭 맞는 소프트웨어를 AI의 도움으로 얼마나 쉽고 빠르게 만들 수 있는지를 경험하고, 그 결과를 다른 사람들과 공유하는 데 의의가 있습니다.
+
+## 전체 실행 사례: Spider-Man: Brand New Day (2026)
+
+앞의 빠른 시작 예시와 달리, 이번에는 대사 중심의 적극적인 트리밍을 적용합니다. 음성 검출 임계값을 높이고, 최소 비음성 길이와 음성 앞뒤 보호 구간 및 최대 대사 간격을 줄였습니다. 또한 음량 편차를 줄이기 위해 `normal` 컴프레션을 선택했습니다. Aligner의 정렬 옵션은 기본값을 유지합니다.
+
+입력 파일은 다음 두 가지입니다.
+
+- `Spider-Man Brand New Day (2026).mkv`
+- `Spider-Man_ Brand New Day (2026) Transcript.html`
+
+```powershell
+python dialogue_extract.py "Spider-Man Brand New Day (2026).mkv" -o dialogue.wav -t 0.6 --min-silence 300 --pad 100 --max-gap 400 --compress normal
+python align_text.py dialogue.wav "Spider-Man_ Brand New Day (2026) Transcript.html" -o labels.txt
+python speech_splitter.py dialogue.wav --labels labels.txt --format mp4 --portrait --bitrate 64k --context 1
+```
+
+| Trimmer 설정 | 기본값 | 이번 사례 |
+|---|---:|---:|
+| 음성 검출 임계값 | 0.5 | 0.6 |
+| 최소 비음성 길이 | 500 ms | 300 ms |
+| 음성 앞뒤 보호 구간 | 200 ms | 100 ms |
+| 최대 대사 간격 | 800 ms | 400 ms |
+| 다이내믹 레인지 압축 | 없음 | normal |
+
+실제 Trimmer 및 Aligner 실행 결과는 다음과 같습니다.
+
+| 항목 | 결과 |
+|---|---:|
+| 원본 재생 시간 | 135.8분 |
+| 편집 후 음원 | 61.5분 (45.3%) |
+| HTML에서 추출한 대사 | 1,685행 |
+| 정확 단어 일치율 | 55.2% |
+| 음성 근거 기반 정렬 | 1,046행 (62.1%) |
+| 시간 보간 | 612행 (36.3%) |
+| 최종 라벨 생성 | 1,658행 (98.4%) |
+| 미정렬 | 27행 |
+| Trimmer 처리 시간 | 140.7초 |
+| Aligner 처리 시간 | 932.0초 |
+
+최종 라벨 생성률은 실제 정렬 정확도를 의미하지 않습니다. 적극적인 트리밍으로 일부 대사가 제거될 가능성도 있으므로 결과를 청취하여 확인하는 것이 좋습니다. 위 수치는 Trimmer와 Aligner의 실제 실행 로그이며 Splitter의 실행 시간은 포함하지 않습니다. 마지막 명령으로 학습용 세로 MP4 파일을 기본 15분 단위로 생성할 수 있습니다.
