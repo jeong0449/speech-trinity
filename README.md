@@ -350,3 +350,47 @@ python speech_splitter.py dialogue.wav --labels labels.txt --format mp4 --portra
 | Aligner 처리 시간 | 932.0초 |
 
 최종 라벨 생성률은 실제 정렬 정확도를 의미하지 않습니다. 적극적인 트리밍으로 일부 대사가 제거될 가능성도 있으므로 결과를 청취하여 확인하는 것이 좋습니다. 위 수치는 Trimmer와 Aligner의 실제 실행 로그이며 Splitter의 실행 시간은 포함하지 않습니다. 마지막 명령으로 학습용 세로 MP4 파일을 기본 15분 단위로 생성할 수 있습니다.
+
+
+### 미정렬 대사의 검토
+
+Speech Aligner가 생성하는 `labels_unmatched.txt`에는 최종적으로 시간 정보를 부여하지 못한 대사와 그 사유가 기록됩니다. 이번 사례에서는 전체 1,685개 대사 중 27개(1.6%)가 미정렬 상태로 남았습니다.
+
+실제 `labels_unmatched.txt`의 내용은 다음과 같습니다. 각 행은 정확 단어 일치 비율, 미정렬 사유 및 대사를 탭으로 구분하여 기록한 것입니다.
+
+```text
+0%	low word coverage	But maybe someone.
+0%	low word coverage	Okay.
+0%	low word coverage	Okay, well, bye, someone.
+0%	low word coverage	What? MJ: Bye. We’re done.
+0%	low word coverage	No! MJ: Yeah, we’re done.
+20%	low word coverage	Mmm, I don’t know, man.
+0%	low word coverage	Whoo!
+0%	low word coverage	Awoo!
+0%	low word coverage	Whoa!
+25%	low word coverage	I got you, Spidey!
+17%	low word coverage	No, no. I don’t need your…
+0%	low word coverage	Whoa.
+0%	low word coverage	Hey! Heads up!
+0%	low word coverage	You okay, kid? Yeah, you’re okay.
+0%	low word coverage	See ya later.
+0%	low word coverage	Hey.
+0%	low word coverage	Alert.
+0%	low word coverage	Senses are overloaded.
+0%	low word coverage	Alert. Alert. Senses are overloaded. Alert.
+0%	low word coverage	What the hell was that?
+0%	low word coverage	Her frequencies are evolving.
+0%	low word coverage	Get inside.
+0%	low word coverage	Wait for me!
+0%	low word coverage	What…
+0%	low word coverage	Go ahead.
+0%	low word coverage	Hey.
+0%	low word coverage	Hey.
+```
+
+미정렬 대사에는 짧은 감탄사, 인사말, 반복되는 표현 등이 상당수 포함되어 있습니다. 이들 대사가 최종 학습 자료의 자막에서 누락되더라도 영어 학습이라는 본래의 목적을 달성하는 데 큰 지장은 없을 것으로 판단하였습니다. 다만 일부 화자 표시가 대사 중간에 남아 있는 등 HTML 전처리 기능에는 여전히 개선의 여지가 있습니다.
+
+미정렬의 원인은 음성 검출 과정에서의 대사 누락, 배경음이나 효과음에 의한 음성 인식 성능 저하, 전사문과 실제 발화의 불일치 등 다양할 수 있습니다. 이번 사례에서는 개별 미정렬 대사의 원인까지 조사하지는 않았습니다.
+
+Speech Trinity의 개발 목적은 영화의 모든 대사를 완벽하게 정렬하는 것이 아니라, 적은 노력으로 실용적인 어학 학습 자료를 만드는 데 있습니다. 따라서 미정렬 대사의 수를 무조건 줄이는 것보다는 생성된 학습 자료의 실용성을 기준으로 성능을 평가하는 것이 바람직합니다.
+
