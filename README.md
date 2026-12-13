@@ -75,7 +75,7 @@ Speech Aligner는 Scripts.com의 PDF 파일에서 머리말과 페이지 번호 
 
 ## 빠른 시작 (For the impatient)
 
-세 스크립트와 입력 파일이 있는 폴더에서 실행합니다. MKV나 MP4 어느 것이든 시작할 수 있습니다. 아래 예시는 Trimmer와 Aligner의 기본 처리 설정을 사용하며, 음량 압축은 적용하지 않습니다. Splitter에서는 학습용 세로 MP4와 64 kbps 오디오를 명시적으로 선택합니다.
+세 스크립트와 입력 파일이 있는 폴더에서 실행합니다. MKV나 MP4 등의 동영상 파일뿐 아니라 MP3, WAV, M4A 등의 오디오 파일로도 시작할 수 있습니다. 영화의 영상 없이 소리만 녹음해 둔 파일도 사용할 수 있습니다. 아래 예시는 Trimmer와 Aligner의 기본 처리 설정을 사용하며, 음량 압축은 적용하지 않습니다. Splitter에서는 학습용 세로 MP4와 64 kbps 오디오를 명시적으로 선택합니다.
 
 ```powershell
 python dialogue_extract.py movie.mkv -o dialogue.wav
